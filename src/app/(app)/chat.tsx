@@ -39,7 +39,13 @@ export default function ChatScreen() {
       setHasError(false);
       setIsTyping(true);
 
-      const token = await getToken();
+      let token: string | null = null;
+      try {
+        token = await getToken();
+      } catch (err) {
+        console.error('Failed to get auth token', err);
+      }
+
       const result = await sendChatMessage(history, token);
 
       setIsTyping(false);

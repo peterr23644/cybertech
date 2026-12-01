@@ -1,17 +1,29 @@
 import { useClerk } from '@clerk/expo';
 import { router } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, FontSizes, Radius, Spacing } from '@/theme';
 
 export default function HomeScreen() {
   const { signOut } = useClerk();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSignOut = useCallback(async () => {
-    await signOut();
-    router.replace('/sign-in');
-  }, [signOut]);
+    if (isSigningOut) return;
+    setError('');
+    setIsSigningOut(true);
+
+    try {
+      await signOut();
+      router.replace('/sign-in');
+    } catch (err) {
+      console.error('Sign out failed', err);
+      setError('Could not sign out. Please try again.');
+      setIsSigningOut(false);
+    }
+  }, [signOut, isSigningOut]);
 
   return (
     <View style={styles.container}>
@@ -26,12 +38,14 @@ export default function HomeScreen() {
         onPress={() => router.push('/chat')}>
         <Text style={styles.buttonText}>Start</Text>
       </Pressable>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable
         accessibilityLabel="Sign out"
         accessibilityRole="button"
         style={styles.signOutButton}
-        onPress={handleSignOut}>
-        <Text style={styles.signOutText}>Sign out</Text>
+        onPress={handleSignOut}
+        disabled={isSigningOut}>
+        <Text style={styles.signOutText}>{isSigningOut ? 'Signing out...' : 'Sign out'}</Text>
       </Pressable>
     </View>
   );
@@ -84,5 +98,10 @@ const styles = StyleSheet.create({
     color: Colors.accent,
     fontSize: FontSizes.md,
     fontWeight: '600',
+  },
+  error: {
+    color: '#D64545',
+    fontSize: FontSizes.sm,
+    textAlign: 'center',
   },
 });

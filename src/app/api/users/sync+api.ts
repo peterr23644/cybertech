@@ -8,11 +8,16 @@ export async function POST(request: Request) {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  await prisma.user.upsert({
-    where: { clerkId },
-    update: {},
-    create: { clerkId },
-  });
+  try {
+    await prisma.user.upsert({
+      where: { clerkId },
+      update: {},
+      create: { clerkId },
+    });
+  } catch (error) {
+    console.error('Failed to sync user record', error);
+    return Response.json({ error: 'Could not sync user.' }, { status: 503 });
+  }
 
   return Response.json({ ok: true });
 }

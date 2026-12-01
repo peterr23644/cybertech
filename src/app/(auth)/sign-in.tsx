@@ -24,21 +24,26 @@ export default function SignInScreen() {
     if (submitting) return;
     setError('');
 
-    const { error: signInError } = await signIn.password({
-      emailAddress: emailAddress.trim(),
-      password,
-    });
+    try {
+      const { error: signInError } = await signIn.password({
+        emailAddress: emailAddress.trim(),
+        password,
+      });
 
-    if (signInError) {
-      console.error('Sign in failed', signInError.code);
-      setError(getClerkErrorMessage(signInError, 'Could not sign in. Please check your email and password.'));
-      return;
-    }
+      if (signInError) {
+        console.error('Sign in failed', signInError.code);
+        setError(getClerkErrorMessage(signInError, 'Could not sign in. Please check your email and password.'));
+        return;
+      }
 
-    if (signIn.status === 'complete') {
-      await signIn.finalize();
-    } else {
-      setError('Could not sign in. Please check your details and try again.');
+      if (signIn.status === 'complete') {
+        await signIn.finalize();
+      } else {
+        setError('Could not sign in. Please check your details and try again.');
+      }
+    } catch (err) {
+      console.error('Sign in request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
     }
   }, [signIn, emailAddress, password, submitting]);
 

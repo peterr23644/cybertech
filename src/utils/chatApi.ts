@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@/components/chat/types';
+import { apiUrl } from '@/utils/apiUrl';
 
 export type ChatApiResult =
   | { ok: true; done: false; reply: string }
@@ -18,7 +19,7 @@ export async function sendChatMessage(
   if (!token) return { ok: false };
 
   try {
-    const response = await fetch('/api/chat', {
+    const response = await fetch(apiUrl('/api/chat'), {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

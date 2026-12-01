@@ -27,62 +27,72 @@ export default function ForgotPasswordScreen() {
     if (submitting) return;
     setError('');
 
-    const { error: createError } = await signIn.create({ identifier: emailAddress.trim() });
+    try {
+      const { error: createError } = await signIn.create({ identifier: emailAddress.trim() });
 
-    if (createError) {
-      console.error('Starting password reset failed', createError.code);
-      setError(
-        getClerkErrorMessage(
-          createError,
-          'Could not find that account. Please check your email and try again.',
-        ),
-      );
-      return;
+      if (createError) {
+        console.error('Starting password reset failed', createError.code);
+        setError(
+          getClerkErrorMessage(
+            createError,
+            'Could not find that account. Please check your email and try again.',
+          ),
+        );
+        return;
+      }
+
+      const { error: sendCodeError } = await signIn.resetPasswordEmailCode.sendCode();
+
+      if (sendCodeError) {
+        console.error('Sending reset code failed', sendCodeError.code);
+        setError(getClerkErrorMessage(sendCodeError, 'Could not send a reset code. Please try again.'));
+        return;
+      }
+
+      setPendingReset(true);
+    } catch (err) {
+      console.error('Password reset request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
     }
-
-    const { error: sendCodeError } = await signIn.resetPasswordEmailCode.sendCode();
-
-    if (sendCodeError) {
-      console.error('Sending reset code failed', sendCodeError.code);
-      setError(getClerkErrorMessage(sendCodeError, 'Could not send a reset code. Please try again.'));
-      return;
-    }
-
-    setPendingReset(true);
   }, [signIn, emailAddress, submitting]);
 
   const handleResetPassword = useCallback(async () => {
     if (submitting) return;
     setError('');
 
-    const { error: verifyError } = await signIn.resetPasswordEmailCode.verifyCode({
-      code: code.trim(),
-    });
+    try {
+      const { error: verifyError } = await signIn.resetPasswordEmailCode.verifyCode({
+        code: code.trim(),
+      });
 
-    if (verifyError) {
-      console.error('Verifying reset code failed', verifyError.code);
-      setError(getClerkErrorMessage(verifyError, 'That code did not work. Please try again.'));
-      return;
-    }
+      if (verifyError) {
+        console.error('Verifying reset code failed', verifyError.code);
+        setError(getClerkErrorMessage(verifyError, 'That code did not work. Please try again.'));
+        return;
+      }
 
-    const { error: submitError } = await signIn.resetPasswordEmailCode.submitPassword({
-      password,
-      signOutOfOtherSessions: true,
-    });
+      const { error: submitError } = await signIn.resetPasswordEmailCode.submitPassword({
+        password,
+        signOutOfOtherSessions: true,
+      });
 
-    if (submitError) {
-      console.error('Setting new password failed', submitError.code);
-      setError(
-        getClerkErrorMessage(submitError, 'Could not set your new password. Please try again.'),
-      );
-      return;
-    }
+      if (submitError) {
+        console.error('Setting new password failed', submitError.code);
+        setError(
+          getClerkErrorMessage(submitError, 'Could not set your new password. Please try again.'),
+        );
+        return;
+      }
 
-    if (signIn.status === 'complete') {
-      await signIn.finalize();
-      setSuccess(true);
-    } else {
-      setError('Could not set your new password. Please try again.');
+      if (signIn.status === 'complete') {
+        await signIn.finalize();
+        setSuccess(true);
+      } else {
+        setError('Could not set your new password. Please try again.');
+      }
+    } catch (err) {
+      console.error('Password reset request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
     }
   }, [signIn, code, password, submitting]);
 

@@ -26,46 +26,56 @@ export default function SignUpScreen() {
     if (submitting) return;
     setError('');
 
-    const { error: passwordError } = await signUp.password({
-      emailAddress: emailAddress.trim(),
-      password,
-    });
+    try {
+      const { error: passwordError } = await signUp.password({
+        emailAddress: emailAddress.trim(),
+        password,
+      });
 
-    if (passwordError) {
-      console.error('Sign up failed', passwordError.code);
-      setError(getClerkErrorMessage(passwordError, 'Could not sign up. Please check your details and try again.'));
-      return;
+      if (passwordError) {
+        console.error('Sign up failed', passwordError.code);
+        setError(getClerkErrorMessage(passwordError, 'Could not sign up. Please check your details and try again.'));
+        return;
+      }
+
+      const { error: sendCodeError } = await signUp.verifications.sendEmailCode();
+
+      if (sendCodeError) {
+        console.error('Sending verification code failed', sendCodeError.code);
+        setError(getClerkErrorMessage(sendCodeError, 'Could not send a verification code. Please try again.'));
+        return;
+      }
+
+      setPendingVerification(true);
+    } catch (err) {
+      console.error('Sign up request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
     }
-
-    const { error: sendCodeError } = await signUp.verifications.sendEmailCode();
-
-    if (sendCodeError) {
-      console.error('Sending verification code failed', sendCodeError.code);
-      setError(getClerkErrorMessage(sendCodeError, 'Could not send a verification code. Please try again.'));
-      return;
-    }
-
-    setPendingVerification(true);
   }, [signUp, emailAddress, password, submitting]);
 
   const handleVerify = useCallback(async () => {
     if (submitting) return;
     setError('');
 
-    const { error: verifyError } = await signUp.verifications.verifyEmailCode({
-      code: code.trim(),
-    });
+    try {
+      const { error: verifyError } = await signUp.verifications.verifyEmailCode({
+        code: code.trim(),
+      });
 
-    if (verifyError) {
-      console.error('Verification failed', verifyError.code);
-      setError(getClerkErrorMessage(verifyError, 'That code did not work. Please try again.'));
-      return;
-    }
+      if (verifyError) {
+        console.error('Verification failed', verifyError.code);
+        setError(getClerkErrorMessage(verifyError, 'That code did not work. Please try again.'));
+        return;
+      }
 
-    if (signUp.status === 'complete') {
-      await signUp.finalize();
-    } else {
-      setError('That code did not work. Please try again.');
+      if (signUp.status === 'complete') {
+        await signUp.finalize();
+      } else {
+        setError('That code did not work. Please try again.');
+      }
+    } catch (err) {
+      console.error('Verification request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
     }
   }, [signUp, code, submitting]);
 
