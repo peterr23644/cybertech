@@ -19,8 +19,7 @@ export default function ForgotPasswordScreen() {
   const [emailAddress, setEmailAddress] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [pendingReset, setPendingReset] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [step, setStep] = useState<'email' | 'code' | 'password' | 'done'>('email');
   const [error, setError] = useState('');
 
   const handleSendCode = useCallback(async () => {
@@ -49,14 +48,14 @@ export default function ForgotPasswordScreen() {
         return;
       }
 
-      setPendingReset(true);
+      setStep('code');
     } catch (err) {
       console.error('Password reset request failed', err);
       setError('Something went wrong. Please check your connection and try again.');
     }
   }, [signIn, emailAddress, submitting]);
 
-  const handleResetPassword = useCallback(async () => {
+  const handleVerifyCode = useCallback(async () => {
     if (submitting) return;
     setError('');
 
@@ -71,6 +70,22 @@ export default function ForgotPasswordScreen() {
         return;
       }
 
+      if (signIn.status === 'needs_new_password') {
+        setStep('password');
+      } else {
+        setError('That code did not work. Please try again.');
+      }
+    } catch (err) {
+      console.error('Reset code request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
+    }
+  }, [signIn, code, submitting]);
+
+  const handleSetPassword = useCallback(async () => {
+    if (submitting) return;
+    setError('');
+
+    try {
       const { error: submitError } = await signIn.resetPasswordEmailCode.submitPassword({
         password,
         signOutOfOtherSessions: true,
@@ -86,31 +101,34 @@ export default function ForgotPasswordScreen() {
 
       if (signIn.status === 'complete') {
         await signIn.finalize();
-        setSuccess(true);
-      } else {
-        setError('Could not set your new password. Please try again.');
       }
+      setStep('done');
     } catch (err) {
       console.error('Password reset request failed', err);
       setError('Something went wrong. Please check your connection and try again.');
     }
-  }, [signIn, code, password, submitting]);
+  }, [signIn, password, submitting]);
 
-  if (success) {
+  if (step === 'done') {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>Password updated</Text>
-        <Text style={styles.subtitle}>You&apos;re signed in with your new password.</Text>
+        <Text style={styles.subtitle}>You can now sign in with your new password.</Text>
+        <Link href="/sign-in" style={styles.link}>
+          <Text accessibilityLabel="Go to sign in" style={styles.linkText}>
+            Go to sign in
+          </Text>
+        </Link>
       </View>
     );
   }
 
-  if (pendingReset) {
+  if (step === 'code') {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>Check your email</Text>
         <Text style={styles.subtitle}>
-          We sent a reset code to {emailAddress}. Enter it below with your new password.
+          We sent a reset code to {emailAddress}. Enter it below.
         </Text>
 
         <TextInput
@@ -120,9 +138,40 @@ export default function ForgotPasswordScreen() {
           placeholderTextColor={Colors.text}
           autoCapitalize="none"
           keyboardType="number-pad"
+          autoComplete="one-time-code"
           value={code}
           onChangeText={setCode}
         />
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Pressable
+          accessibilityLabel="Verify reset code"
+          accessibilityRole="button"
+          style={styles.button}
+          onPress={handleVerifyCode}
+          disabled={submitting}>
+          <Text style={styles.buttonText}>{submitting ? 'Verifying...' : 'Verify code'}</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityLabel="Send a new reset code"
+          accessibilityRole="button"
+          style={styles.link}
+          onPress={handleSendCode}
+          disabled={submitting}>
+          <Text style={styles.linkText}>Didn&apos;t get it? Send a new code</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (step === 'password') {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Choose a new password</Text>
+        <Text style={styles.subtitle}>Your code worked. Now pick a new password.</Text>
+
         <TextInput
           accessibilityLabel="New password"
           style={styles.input}
@@ -142,7 +191,7 @@ export default function ForgotPasswordScreen() {
           accessibilityLabel="Set new password"
           accessibilityRole="button"
           style={styles.button}
-          onPress={handleResetPassword}
+          onPress={handleSetPassword}
           disabled={submitting}>
           <Text style={styles.buttonText}>{submitting ? 'Saving...' : 'Set new password'}</Text>
         </Pressable>

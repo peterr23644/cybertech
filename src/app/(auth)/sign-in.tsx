@@ -18,6 +18,8 @@ export default function SignInScreen() {
 
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [pendingCode, setPendingCode] = useState(false);
   const [error, setError] = useState('');
 
   const handleSignIn = useCallback(async () => {
@@ -38,6 +40,22 @@ export default function SignInScreen() {
 
       if (signIn.status === 'complete') {
         await signIn.finalize();
+        return;
+      }
+
+      // New devices must confirm an email code before Clerk completes the sign-in.
+      const needsCode =
+        signIn.status === 'needs_client_trust' || signIn.status === 'needs_second_factor';
+      const emailCodeAllowed = signIn.supportedSecondFactors.some((f) => f.strategy === 'email_code');
+
+      if (needsCode && emailCodeAllowed) {
+        const { error: sendError } = await signIn.mfa.sendEmailCode();
+        if (sendError) {
+          console.error('Sending sign-in code failed', sendError.code);
+          setError(getClerkErrorMessage(sendError, 'Could not send a code. Please try again.'));
+          return;
+        }
+        setPendingCode(true);
       } else {
         setError('Could not sign in. Please check your details and try again.');
       }
@@ -46,6 +64,64 @@ export default function SignInScreen() {
       setError('Something went wrong. Please check your connection and try again.');
     }
   }, [signIn, emailAddress, password, submitting]);
+
+  const handleVerifyCode = useCallback(async () => {
+    if (submitting) return;
+    setError('');
+
+    try {
+      const { error: verifyError } = await signIn.mfa.verifyEmailCode({ code: code.trim() });
+
+      if (verifyError) {
+        console.error('Verifying sign-in code failed', verifyError.code);
+        setError(getClerkErrorMessage(verifyError, 'That code did not work. Please try again.'));
+        return;
+      }
+
+      if (signIn.status === 'complete') {
+        await signIn.finalize();
+      } else {
+        setError('That code did not work. Please try again.');
+      }
+    } catch (err) {
+      console.error('Sign-in code request failed', err);
+      setError('Something went wrong. Please check your connection and try again.');
+    }
+  }, [signIn, code, submitting]);
+
+  if (pendingCode) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Check your email</Text>
+        <Text style={styles.subtitle}>
+          We sent a code to {emailAddress} to confirm it&apos;s you. Enter it below.
+        </Text>
+
+        <TextInput
+          accessibilityLabel="Sign-in code"
+          style={styles.input}
+          placeholder="Code"
+          placeholderTextColor={Colors.text}
+          autoCapitalize="none"
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          value={code}
+          onChangeText={setCode}
+        />
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Pressable
+          accessibilityLabel="Verify code"
+          accessibilityRole="button"
+          style={styles.button}
+          onPress={handleVerifyCode}
+          disabled={submitting}>
+          <Text style={styles.buttonText}>{submitting ? 'Verifying...' : 'Verify'}</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
